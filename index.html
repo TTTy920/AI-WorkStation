@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>博时大健康投研AI工作台</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- USER SWITCH MODAL -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-title">切换用户</div>
+    <div class="modal-sub">选择当前登录身份以预览不同权限视图</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="user-row" style="cursor:pointer;border-color:rgba(61,214,140,.3)" onclick="setUser('admin');closeModal('user-modal')">
+        <div class="user-avatar" style="background:linear-gradient(135deg,#3dd68c,#26c6da)">管</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700;color:var(--t1)">管理员</div><div style="font-size:12px;color:var(--t3)">全功能 · 可管理用户和API</div></div>
+        <span class="bdg bdg-g">当前</span>
+      </div>
+      <div class="user-row" style="cursor:pointer" onclick="setUser('user');closeModal('user-modal')">
+        <div class="user-avatar" style="background:linear-gradient(135deg,#4a9eff,#b388ff)">用</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700;color:var(--t1)">普通使用者</div><div style="font-size:12px;color:var(--t3)">日报 / 行业 / 效率（其他隐藏）</div></div>
+        <span class="bdg bdg-n">切换</span>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-g btn-sm" onclick="closeModal('user-modal')">关闭</button></div>
+  </div>
+</div>
+
+<!-- SAVE PROMPT VERSION MODAL -->
+<div class="modal-overlay" id="version-modal">
+  <div class="modal">
+    <div class="modal-title">保存提示词版本</div>
+    <div class="modal-sub">创建新版本后，所有用户可选择使用该版本</div>
+    <div style="margin-bottom:12px"><label style="font-size:12px;color:var(--t3);display:block;margin-bottom:6px">版本名称</label><input class="inp" id="version-name" placeholder="如：v2.0 业绩点评优化版"></div>
+    <div><label style="font-size:12px;color:var(--t3);display:block;margin-bottom:6px">版本说明</label><textarea class="inp" id="version-desc" rows="2" placeholder="主要改动内容..."></textarea></div>
+    <div class="modal-foot">
+      <button class="btn btn-g btn-sm" onclick="closeModal('version-modal')">取消</button>
+      <button class="btn btn-sm" onclick="saveVersion()">保存版本</button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+
+<!-- ===== TOPBAR ===== -->
+<div class="topbar">
+  <div class="tb-toggle" onclick="toggleNav()" title="收起/展开侧边栏">☰</div>
+  <div class="brand">
+    <div class="brand-logo">博</div>
+    <div>
+      <div class="brand-name">博时大健康投研AI工作台</div>
+      <div class="brand-sub">Bosera Healthcare Research Platform</div>
+    </div>
+  </div>
+  <div class="tb-sep"></div>
+  <div class="ai-status disconnected" id="ai-status-btn" onclick="switchMod(document.querySelector('.n1[data-mod=api]'),'api')">
+    <div class="ai-dot"></div>
+    <span id="ai-status-txt">未接入模型 — 点击配置</span>
+  </div>
+  <div class="tb-right">
+    <div class="user-chip" onclick="openModal('user-modal')" id="user-chip">
+      <div class="user-avatar" id="user-avatar" style="background:linear-gradient(135deg,#3dd68c,#26c6da)">管</div>
+      <span id="user-label">管理员</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== NAV 1 ===== -->
+<div class="nav1" id="nav1">
+  <div class="n1 on" onclick="switchMod(this,'rpt')" data-mod="rpt">
+    <div class="n1-ico">📋</div><div class="n1-lbl">日报</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'sec')" data-mod="sec">
+    <div class="n1-ico">🔬</div><div class="n1-lbl">行业</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'eff')" data-mod="eff">
+    <div class="n1-ico">⚡</div><div class="n1-lbl">效率</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'cog')" data-mod="cog">
+    <div class="n1-ico">🧠</div><div class="n1-lbl">认知</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'tech')" data-mod="tech">
+    <div class="n1-ico">📉</div><div class="n1-lbl">技术</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'fw')" data-mod="fw">
+    <div class="n1-ico">🧩</div><div class="n1-lbl">框架</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'stk')" data-mod="stk">
+    <div class="n1-ico">📊</div><div class="n1-lbl">选股</div>
+  </div>
+  <div class="n1" onclick="switchMod(this,'api')" data-mod="api" id="n1-api">
+    <div class="n1-ico">🔑</div><div class="n1-lbl">API</div>
+  </div>
+</div>
+
+<!-- ===== NAV 2 ===== -->
+<div class="nav2" id="nav2">
+  <div class="n2g on" id="n2g-rpt">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--rpt)"></div>日报周报</div>
+    <button class="n2i on" onclick="go(this,'rpt-daily')"><div class="n2i-dot"></div>日报</button>
+    <button class="n2i" onclick="go(this,'rpt-alpha')"><div class="n2i-dot"></div>日度 Alpha</button>
+    <button class="n2i" onclick="go(this,'rpt-reddit')"><div class="n2i-dot"></div>日度 Reddit</button>
+    <button class="n2i" onclick="go(this,'rpt-weekly')"><div class="n2i-dot"></div>周报</button>
+    <button class="n2i" onclick="go(this,'rpt-strategy')"><div class="n2i-dot"></div>周度策略</button>
+  </div>
+  <div class="n2g" id="n2g-sec">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--sec)"></div>子行业</div>
+    <button class="n2i on" onclick="go(this,'sec-perf')"><div class="n2i-dot"></div>业绩维度</button>
+    <button class="n2i" onclick="go(this,'sec-val')"><div class="n2i-dot"></div>估值水位</button>
+    <button class="n2i" onclick="go(this,'sec-pos')"><div class="n2i-dot"></div>机构持仓</button>
+    <button class="n2i" onclick="go(this,'sec-rebal')"><div class="n2i-dot"></div>医药经理调仓</button>
+  </div>
+  <div class="n2g" id="n2g-eff">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--eff)"></div>投研效率</div>
+    <button class="n2i on" onclick="go(this,'eff-earnings')"><div class="n2i-dot"></div>业绩点评</button>
+    <button class="n2i" onclick="go(this,'eff-expired')"><div class="n2i-dot"></div>过期股票</button>
+    <button class="n2i" onclick="go(this,'eff-outline')"><div class="n2i-dot"></div>调研提纲</button>
+    <button class="n2i" onclick="go(this,'eff-sellside')"><div class="n2i-dot"></div>卖方分工</button>
+  </div>
+  <div class="n2g" id="n2g-cog">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--cog)"></div>认知提升</div>
+    <button class="n2i on" onclick="go(this,'cog-disease')"><div class="n2i-dot"></div>疾病学习</button>
+    <button class="n2i" onclick="go(this,'cog-drug')"><div class="n2i-dot"></div>创新药学习</button>
+    <button class="n2i" onclick="go(this,'cog-sector')"><div class="n2i-dot"></div>陌生行业复盘</button>
+    <button class="n2i" onclick="go(this,'cog-company')"><div class="n2i-dot"></div>公司分析</button>
+    <button class="n2i" onclick="go(this,'cog-update')"><div class="n2i-dot"></div>近期更新</button>
+  </div>
+  <div class="n2g" id="n2g-tech">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--tec)"></div>技术分析</div>
+    <button class="n2i on" onclick="go(this,'tech-single')"><div class="n2i-dot"></div>个股图形分析</button>
+    <button class="n2i" onclick="go(this,'tech-batch')"><div class="n2i-dot"></div>批量公司提示</button>
+  </div>
+  <div class="n2g" id="n2g-fw">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--fw)"></div>投资框架</div>
+    <button class="n2i on" onclick="go(this,'fw-win')"><div class="n2i-dot"></div>高胜率</button>
+    <button class="n2i" onclick="go(this,'fw-odds')"><div class="n2i-dot"></div>高赔率</button>
+    <button class="n2i" onclick="go(this,'fw-turn')"><div class="n2i-dot"></div>困境反转</button>
+    <button class="n2i" onclick="go(this,'fw-trend')"><div class="n2i-dot"></div>产业趋势</button>
+    <button class="n2i" onclick="go(this,'fw-garp')"><div class="n2i-dot"></div>GARP</button>
+    <button class="n2i" onclick="go(this,'fw-theme')"><div class="n2i-dot"></div>主题投资</button>
+  </div>
+  <div class="n2g" id="n2g-stk">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:#ff6b9d"></div>选股工具</div>
+    <button class="n2i on" onclick="go(this,'stk-overview')"><div class="n2i-dot"></div>业绩概览</button>
+    <button class="n2i" onclick="go(this,'stk-financial')"><div class="n2i-dot"></div>公司财报</button>
+  </div>
+  <div class="n2g" id="n2g-api">
+    <div class="n2-hd"><div class="n2-hd-dot" style="background:var(--api)"></div>系统配置</div>
+    <button class="n2i on" onclick="go(this,'api-config')"><div class="n2i-dot"></div>模型 API 配置</button>
+    <button class="n2i" onclick="go(this,'api-users')"><div class="n2i-dot"></div>用户管理</button>
+  </div>
+</div>
+
+<!-- ===== CONTENT AREA ===== -->
+<div class="content">
+
+<!-- ===== 日报 ===== -->
+<div class="panel on" id="p-rpt-daily">
+  <div class="ph">
+    <div class="ph-row"><div class="ph-t">日报</div><span class="ph-tag" style="background:var(--rpt-d);color:var(--rpt)">每日推送</span></div>
+    <div class="ph-s">创新药最新进展 · A/H医药动态 · 重要公告与政策</div>
+  </div>
+  <div class="pscroll" style="flex:1;display:flex;flex-direction:column">
+    <div class="daily-layout" style="flex:1;min-height:0">
+      <div class="inbox" id="inbox-daily">
+        <div class="inbox-item active" onclick="viewReport(this,'daily','04-14','今日医药日报 · 创新药板块领涨','<b>板块表现</b><br>申万医药指数+1.2%，创新药子板块+2.1%领涨。港股恒生医疗+0.8%，CXO板块+1.5%。<br><br><b>核心动态</b><br>• 恒瑞医药SHR-1901（PD-1×VEGF双抗）获FDA孤儿药资格认定<br>• 信达生物IBI310（CTLA-4）在NSCLC二线数据超预期<br>• 药明康德新签订单环比增长<br><br><b>政策</b><br>国家医保局发布创新药支付配套细则，商保落地路径更清晰<br><br><b>明日关注</b><br>迈瑞医疗Q1业绩预披露时间窗口')">
+          <div class="ii-date">04-14</div><span class="bdg bdg-g">今日</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'daily','04-11','医药日报 04-11','<b>板块表现</b><br>申万医药+0.8%，CXO板块+2.3%，器械-0.5%分化')">
+          <div class="ii-date">04-11</div><span class="bdg bdg-n">周五</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'daily','04-10','医药日报 04-10','<b>板块表现</b><br>创新药+1.8%，政策催化驱动')">
+          <div class="ii-date">04-10</div><span class="bdg bdg-n">周四</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'daily','04-09','医药日报 04-09','<b>板块表现</b><br>器械集采压制，板块整体分化')">
+          <div class="ii-date">04-09</div><span class="bdg bdg-n">周三</span>
+        </div>
+      </div>
+      <div class="report-viewer" id="rv-daily">
+        <div class="rv-head">
+          <div class="rv-title" id="rv-daily-title">今日医药日报 · 创新药板块领涨</div>
+          <div class="rv-meta" id="rv-daily-date">2026-04-14</div>
+        </div>
+        <div class="rv-body" id="rv-daily-body"><b>板块表现</b><br>申万医药指数+1.2%，创新药子板块+2.1%领涨。港股恒生医疗+0.8%，CXO板块+1.5%。<br><br><b>核心动态</b><br>• 恒瑞医药SHR-1901（PD-1×VEGF双抗）获FDA孤儿药资格认定，创新药出海逻辑再获验证<br>• 信达生物IBI310（CTLA-4）在NSCLC二线数据超预期，肿瘤板块情绪提振<br>• 药明康德新签订单环比增长，CXO业绩兑现预期升温<br><br><b>政策</b><br>国家医保局发布创新药支付配套细则，商保落地路径更清晰<br><br><b>明日关注</b><br>迈瑞医疗Q1业绩预披露时间窗口</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 日度Alpha ===== -->
+<div class="panel" id="p-rpt-alpha">
+  <div class="ph"><div class="ph-row"><div class="ph-t">日度 Alpha</div><span class="ph-tag" style="background:var(--rpt-d);color:var(--rpt)">α信号</span></div><div class="ph-s">一手调研与业绩指引 · 草根渠道信号 · 低覆盖催化 · 信息不对称机会</div></div>
+  <div class="pscroll" style="flex:1;display:flex;flex-direction:column">
+    <div class="daily-layout" style="flex:1;min-height:0">
+      <div class="inbox">
+        <div class="inbox-item active" onclick="viewReport(this,'alpha','04-14','Alpha信息 04-14','<b>渠道反馈</b><br>某CDMO公司IR确认Q1订单超预期，卖方尚未更新预测，信息差存在<br><br><b>业绩指引信号</b><br>创新药A公司销售代表反馈终端放量明显，Q1增速有望超30%')">
+          <div class="ii-date">04-14</div><span class="bdg bdg-g">今日</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'alpha','04-11','Alpha信息 04-11','<b>渠道反馈</b><br>器械公司海外销售超预期，国内外分化明显')">
+          <div class="ii-date">04-11</div><span class="bdg bdg-a">验证中</span>
+        </div>
+      </div>
+      <div class="report-viewer" id="rv-alpha">
+        <div class="rv-head"><div class="rv-title" id="rv-alpha-title">Alpha信息 04-14</div><div class="rv-meta" id="rv-alpha-date">2026-04-14</div></div>
+        <div class="rv-body" id="rv-alpha-body"><b>渠道反馈</b><br>某CDMO公司IR确认Q1订单超预期，卖方尚未更新预测，信息差存在<br><br><b>业绩指引信号</b><br>创新药A公司销售代表反馈终端放量明显，Q1增速有望超30%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Reddit ===== -->
+<div class="panel" id="p-rpt-reddit">
+  <div class="ph"><div class="ph-row"><div class="ph-t">日度 Reddit</div><span class="ph-tag" style="background:var(--rpt-d);color:var(--rpt)">r/biotech</span></div><div class="ph-s">美国医药新闻 · FDA动态 · 海外biotech情绪</div></div>
+  <div class="pscroll" style="flex:1;display:flex;flex-direction:column">
+    <div class="daily-layout" style="flex:1;min-height:0">
+      <div class="inbox">
+        <div class="inbox-item active" onclick="viewReport(this,'reddit','04-14','Reddit摘要 04-14','<b>r/biotech 热帖</b><br>• Lilly GLP-1心血管数据讨论升温<br>• ADC副作用管理成为讨论焦点，中国ADC公司被提及<br>• FDA加速审批通道收紧传言<br><br><b>对A/H股影响</b><br>ADC讨论有利于国内ADC龙头估值逻辑')">
+          <div class="ii-date">04-14</div><span class="bdg bdg-g">今日</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'reddit','04-11','Reddit摘要 04-11','<b>r/biotech</b><br>ASCO前哨：ADC副作用讨论升温')">
+          <div class="ii-date">04-11</div><span class="bdg bdg-n">已读</span>
+        </div>
+      </div>
+      <div class="report-viewer" id="rv-reddit">
+        <div class="rv-head"><div class="rv-title" id="rv-reddit-title">Reddit摘要 04-14</div><div class="rv-meta" id="rv-reddit-date">2026-04-14</div></div>
+        <div class="rv-body" id="rv-reddit-body"><b>r/biotech 热帖</b><br>• Lilly GLP-1心血管数据讨论升温<br>• ADC副作用管理讨论升温，中国ADC公司被提及<br>• FDA加速审批通道收紧传言<br><br><b>对A/H股影响</b><br>ADC讨论有利于国内ADC龙头估值逻辑</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 周报 ===== -->
+<div class="panel" id="p-rpt-weekly">
+  <div class="ph"><div class="ph-row"><div class="ph-t">周报</div><span class="ph-tag" style="background:var(--rpt-d);color:var(--rpt)">W14</span></div><div class="ph-s">全球医药涨跌 · 申万子行业复盘 · 宏观五信号 · 下周关键变量</div></div>
+  <div class="pscroll" style="flex:1;display:flex;flex-direction:column">
+    <div class="daily-layout" style="flex:1;min-height:0">
+      <div class="inbox">
+        <div class="inbox-item active" onclick="viewReport(this,'weekly','W14','本周市场周报 W14','<b>全球医药表现</b><br>A股医药+2.1%，港股恒生医疗+1.8%，NBI纳斯达克生物+0.6%<br><br><b>A股子行业</b><br>创新药+3.2% ＞ CXO+2.8% ＞ 中药+0.5% ＞ 医疗服务-0.3% ＞ 器械-1.1%<br><br><b>宏观五信号</b><br>10Y美债 4.35% / 非农 20万 / Brent 82 / 信用利差 120bp / 盈利广度 58%<br><br><b>下周变量</b><br>① 迈瑞/药明Q1业绩 ② ASCO摘要 ③ 医保局政策跟踪')">
+          <div class="ii-date">W14</div><span class="bdg bdg-g">本周</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'weekly','W13','市场周报 W13','<b>全球医药</b><br>美债扰动，医药防御属性凸显')">
+          <div class="ii-date">W13</div><span class="bdg bdg-n">上周</span>
+        </div>
+      </div>
+      <div class="report-viewer" id="rv-weekly">
+        <div class="rv-head"><div class="rv-title" id="rv-weekly-title">本周市场周报 W14</div><div class="rv-meta" id="rv-weekly-date">W14 · 2026-04-14</div></div>
+        <div class="rv-body" id="rv-weekly-body"><b>全球医药表现</b><br>A股医药+2.1%，港股恒生医疗+1.8%，NBI+0.6%<br><br><b>A股子行业</b><br>创新药+3.2% ＞ CXO+2.8% ＞ 中药+0.5%<br><br><b>宏观五信号</b><br>10Y美债 4.35% / 非农 20万 / Brent 82 / 信用利差 120bp / 盈利广度 58%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 周度策略 ===== -->
+<div class="panel" id="p-rpt-strategy">
+  <div class="ph"><div class="ph-row"><div class="ph-t">周度策略</div><span class="ph-tag" style="background:var(--rpt-d);color:var(--rpt)">交易</span></div><div class="ph-s">超配/回避方向 · 仓位建议 · 本周操作回顾</div></div>
+  <div class="pscroll" style="flex:1;display:flex;flex-direction:column">
+    <div class="daily-layout" style="flex:1;min-height:0">
+      <div class="inbox">
+        <div class="inbox-item active" onclick="viewReport(this,'strategy','W14','周度策略 W14','<b>下周超配方向</b><br>✅ CXO（估值低+订单验证）<br>✅ 港股创新药折价标的<br><br><b>下周回避</b><br>❌ 高值耗材（集采催化负面）<br>❌ 化学制剂（缺乏催化）<br><br><b>仓位建议</b><br>CXO从5%提至8%')">
+          <div class="ii-date">W14</div><span class="bdg bdg-g">本周</span>
+        </div>
+        <div class="inbox-item" onclick="viewReport(this,'strategy','W13','周度策略 W13','防御为主，关注港股折价机会')">
+          <div class="ii-date">W13</div><span class="bdg bdg-n">上周</span>
+        </div>
+      </div>
+      <div class="report-viewer" id="rv-strategy">
+        <div class="rv-head"><div class="rv-title" id="rv-strategy-title">周度策略 W14</div><div class="rv-meta" id="rv-strategy-date">W14 · 2026-04-14</div></div>
+        <div class="rv-body" id="rv-strategy-body"><b>下周超配</b><br>✅ CXO ✅ 港股创新药<br><br><b>下周回避</b><br>❌ 高值耗材 ❌ 化学制剂<br><br><b>仓位</b>：CXO 5%→8%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 业绩维度 (6 charts) ===== -->
+<div class="panel" id="p-sec-perf">
+  <div class="ph">
+    <div class="ph-row"><div class="ph-t">业绩维度</div><span class="ph-tag" style="background:var(--sec-d);color:var(--sec)">25Q1</span></div>
+    <div class="ph-s">收入增速 · 净利润增速 · 归母净利润增速 · 毛利率 · 净利率 · 归母净利率</div>
+  </div>
+  <div class="pscroll">
+    <div class="chart-grid" id="perf-charts">
+      <!-- 6 charts generated by JS -->
+    </div>
+    <button class="btn btn-g btn-sm" style="align-self:flex-start" onclick="doAI('sec-perf','综合对比创新药/CXO/医疗器械/中药/化制剂 25Q1业绩：收入增速、净利润增速、归母净利润增速、毛利率、净利率、归母净利率，给出业绩维度配置优先级')">⟳ AI 深度对比分析</button>
+    <div class="result-area" id="r-sec-perf"><div class="result-placeholder">— 点击"AI分析"后结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 估值水位 ===== -->
+<div class="panel" id="p-sec-val">
+  <div class="ph"><div class="ph-row"><div class="ph-t">估值水位</div><span class="ph-tag" style="background:var(--sec-d);color:var(--sec)">PE/PB</span></div><div class="ph-s">PE历史分位 · PEG · A/H溢价 · 相对低估信号</div></div>
+  <div class="pscroll">
+    <div class="card">
+      <div class="card-hd"><div class="chd-dot" style="background:var(--cog)"></div>PE估值扫描</div>
+      <table class="tbl">
+        <tr><th>板块</th><th>PE(TTM)</th><th>历史分位</th><th>vs均值</th><th>信号</th></tr>
+        <tr><td>CXO</td><td style="font-family:var(--mono);color:var(--t1)">26x</td><td style="color:var(--up);font-family:var(--mono)">16%</td><td style="color:var(--up);font-family:var(--mono)">-40%</td><td><span class="bdg bdg-g">低估</span></td></tr>
+        <tr><td>创新药港股</td><td style="font-family:var(--mono)">—</td><td style="color:var(--amber);font-family:var(--mono)">修复中</td><td style="font-family:var(--mono)">—</td><td><span class="bdg bdg-a">合理</span></td></tr>
+        <tr><td>医疗器械</td><td style="font-family:var(--mono)">28x</td><td style="font-family:var(--mono)">48%</td><td style="font-family:var(--mono);color:var(--t3)">-5%</td><td><span class="bdg bdg-n">中性</span></td></tr>
+      </table>
+    </div>
+    <button class="btn btn-g btn-sm" style="align-self:flex-start" onclick="doAI('sec-val','给出创新药/CXO/医疗器械当前估值分位数详细对比，分析哪个板块性价比最高，以及AH溢价机会')">获取最新估值分位</button>
+    <div class="result-area" id="r-sec-val"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 机构持仓 ===== -->
+<div class="panel" id="p-sec-pos">
+  <div class="ph"><div class="ph-row"><div class="ph-t">机构持仓维度</div><span class="ph-tag" style="background:var(--sec-d);color:var(--sec)">公募</span></div><div class="ph-s">公募超低配 · 北向资金 · 险资社保动向</div></div>
+  <div class="pscroll">
+    <button class="btn btn-g btn-sm" style="align-self:flex-start" onclick="doAI('sec-pos','查询最新公募基金医药持仓，各子行业超低配情况、最近季度调仓方向、北向资金变化')">查询最新持仓数据</button>
+    <div class="result-area" id="r-sec-pos"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 调仓监控 ===== -->
+<div class="panel" id="p-sec-rebal">
+  <div class="ph"><div class="ph-row"><div class="ph-t">医药经理调仓</div><span class="ph-tag" style="background:var(--sec-d);color:var(--sec)">头部</span></div><div class="ph-s">头部基金经理动向 · 北向增减持</div></div>
+  <div class="pscroll">
+    <div class="row"><input class="inp fl" placeholder="输入基金经理姓名..." id="mgr-q"><button class="btn" onclick="doAI('sec-rebal','追踪'+document.getElementById('mgr-q').value+'最新持仓变化，重点关注医药持仓方向和调仓逻辑')">追踪</button></div>
+    <button class="btn btn-g btn-sm" style="align-self:flex-start" onclick="doAI('sec-rebal','追踪头部医药基金经理最新调仓方向，及北向资金近期医药增减持情况')">批量追踪</button>
+    <div class="result-area" id="r-sec-rebal"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 选股·业绩概览 ===== -->
+<div class="panel" id="p-stk-overview">
+  <div class="ph" style="padding-bottom:10px">
+    <div class="ph-row"><div class="ph-t">业绩概览</div><span class="ph-tag" style="background:rgba(255,107,157,.1);color:#ff6b9d">热力图</span></div>
+    <div class="ph-s">508家公司 · 21Q1—25Q3 · 左侧选行业 · 顶部切指标 · 深红=高增长 深绿=大下滑</div>
+  </div>
+  <div class="ov2-shell">
+    <div class="ov2-topbar">
+      <span style="font-size:10px;color:var(--t3);font-weight:700;flex-shrink:0;margin-right:2px">指标</span>
+      <button class="ov2-metric on" data-m="rev" onclick="ov2Metric(this)">收入增速</button>
+      <button class="ov2-metric" data-m="np" onclick="ov2Metric(this)">归母利润增速</button>
+      <button class="ov2-metric" data-m="gm" onclick="ov2Metric(this)">毛利率变化</button>
+      <button class="ov2-metric" data-m="npm" onclick="ov2Metric(this)">净利率变化</button>
+      <div id="ov2-info" class="ov2-info"></div>
+    </div>
+    <div class="ov2-sidebar" id="ov2-sidebar"></div>
+    <div class="ov2-main" id="ov2-main"></div>
+  </div>
+</div>
+
+<!-- ===== 选股·公司财报 ===== -->
+<div class="panel" id="p-stk-financial">
+  <div class="ph" style="padding-bottom:10px">
+    <div class="ph-row"><div class="ph-t">公司财报</div><span class="ph-tag" style="background:rgba(255,107,157,.1);color:#ff6b9d">季度拆分</span></div>
+    <div class="ph-s">输入代码或简称，展示利润表+现金流（季度拆分，含YoY）</div>
+  </div>
+  <div style="padding:12px 24px;flex-shrink:0;border-bottom:1px solid var(--b0)">
+    <div class="row" style="max-width:500px">
+      <input class="inp fl" id="fin-inp" placeholder="股票代码或简称，如 300633 / 开立医疗" onkeydown="if(event.key==='Enter')finLoad()">
+      <button class="btn" style="background:linear-gradient(135deg,#ff6b9d,#d94480);flex-shrink:0" onclick="finLoad()">查询</button>
+    </div>
+    <div id="fin-coinfo" style="display:none;margin-top:8px;display:none;align-items:center;gap:10px">
+      <div style="background:var(--bg3);border:1px solid var(--b1);border-radius:var(--r2);padding:7px 14px;display:flex;align-items:center;gap:10px" id="fin-chip"></div>
+    </div>
+  </div>
+  <div style="flex:1;overflow:auto;padding:14px 24px" id="fin-body">
+    <div style="color:var(--t3);font-size:13px;text-align:center;padding:60px 0">输入股票代码后按回车或点击查询</div>
+  </div>
+</div>
+
+
+<!-- ===== 业绩点评 ===== -->
+<div class="panel" id="p-eff-earnings">
+  <div class="ph"><div class="ph-row"><div class="ph-t">业绩点评</div><span class="ph-tag" style="background:var(--eff-d);color:var(--eff)">草稿</span></div><div class="ph-s">买方简洁风格 · 金额用 e · PE 用 52x 格式 · 一键生成草稿</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-earnings" contenteditable="false">为<b>{公司名称}</b>写<b>{报告类型}</b>买方点评草稿。金额用"e"单位，PE写"52x"格式，时间写"25Q1"/"24A"。重点：① 业绩vs预期差 ② 核心驱动（主要系...）③ 前瞻判断（股价方向）。财务数据：<b>{财务数据}</b></div>
+      <div class="prompt-actions">
+        <button class="prompt-edit-btn" id="edit-btn-earnings" onclick="toggleEdit('pt-earnings',this)">✏️ 编辑</button>
+        <button class="prompt-edit-btn save" onclick="savePromptVersion('pt-earnings')">💾 保存</button>
+        <span class="version-label">版本：</span>
+        <select class="version-sel" id="vs-earnings" onchange="loadVersion('pt-earnings',this)">
+          <option value="">v1.0 默认版</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="公司名称 / 代码" id="earn-co">
+      <button class="pill on btn-sm" onclick="setP(this)">年报</button>
+      <button class="pill btn-sm" onclick="setP(this)">一季报</button>
+      <button class="pill btn-sm" onclick="setP(this)">中报</button>
+      <button class="pill btn-sm" onclick="setP(this)">三季报</button>
+      <button class="pill btn-sm" onclick="setP(this)">预告</button>
+    </div>
+    <div style="margin-bottom:0">
+      <div style="display:flex;gap:0;margin-bottom:8px;background:var(--bg3);border-radius:var(--r);border:1px solid var(--b0);padding:3px;width:fit-content">
+        <button class="earn-tab on" id="earn-tab-text" onclick="switchEarnTab('text')" style="font-size:12px;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-family:var(--sans);font-weight:600;background:var(--bg2);color:var(--t1);transition:.12s">粘贴文字</button>
+        <button class="earn-tab" id="earn-tab-file" onclick="switchEarnTab('file')" style="font-size:12px;padding:4px 12px;border-radius:6px;border:none;cursor:pointer;font-family:var(--sans);font-weight:600;background:transparent;color:var(--t3);transition:.12s">上传文件</button>
+      </div>
+      <div id="earn-input-text">
+        <textarea class="inp" id="earn-data" rows="4" placeholder="粘贴核心财务数据、公告原文、截图文字...&#10;例：25Q1营收18e(+11% YoY)，归母4.9e(+65%)，毛利率38%(+1pp)"></textarea>
+      </div>
+      <div id="earn-input-file" style="display:none">
+        <div class="uz" id="earn-drop-zone" onclick="document.getElementById('fup-earnings').click()" style="border-radius:var(--r2)">
+          <div class="uz-ico">📎</div>
+          <div class="uz-t">拖拽或点击上传</div>
+          <div class="uz-s">截图 · PDF · Word · Excel · 链接（直接粘贴到下方）</div>
+        </div>
+        <input type="file" id="fup-earnings" multiple accept="image/*,.pdf,.xlsx,.xls,.docx,.txt,.csv" style="display:none" onchange="handleEarningsFiles(this.files)">
+        <div class="file-list" id="file-list-earnings" style="margin-top:8px"></div>
+        <input class="inp" id="earn-url" placeholder="或粘贴链接（公告URL）..." style="margin-top:8px">
+      </div>
+    </div>
+    <div class="row">
+      <select class="model-sel" id="earn-model" style="--cm:var(--eff);--cmd:var(--eff-d)"></select>
+      <button class="btn" style="flex:1" onclick="doEarnings()">生成点评草稿</button>
+    </div>
+    <div class="result-area" id="r-eff-earnings"><div class="result-placeholder">— 点击"生成"后结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 过期股票 ===== -->
+<div class="panel" id="p-eff-expired">
+  <div class="ph"><div class="ph-row"><div class="ph-t">过期股票</div><span class="ph-tag" style="background:var(--eff-d);color:var(--eff)">逻辑核查</span></div><div class="ph-s">上传 Excel 持仓文件，AI 按模板格式识别信息并生成核查结果，支持预览和下载</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板（可微调）</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-expired" contenteditable="false">检查以下股票原始投资逻辑是否仍然成立，对每只股票输出：① 原始逻辑概述 ② 当前逻辑状态（成立/弱化/失效）③ 主要变化 ④ 建议操作。请严格按照上传的Excel模板格式输出结果，保持表头和列顺序不变。</div>
+      <div class="prompt-actions">
+        <button class="prompt-edit-btn" id="edit-btn-expired" onclick="toggleEdit('pt-expired',this)">✏️ 编辑</button>
+        <button class="prompt-edit-btn save" onclick="savePromptVersion('pt-expired')">💾 保存</button>
+        <span class="version-label">版本：</span>
+        <select class="version-sel" id="vs-expired" onchange="loadVersion('pt-expired',this)">
+          <option value="">v1.0 默认版</option>
+        </select>
+      </div>
+    </div>
+    <div class="slbl">上传持仓文件</div>
+    <div id="expired-upload-zone">
+      <div class="uz" id="drop-zone-expired" onclick="document.getElementById('fup-expired').click()">
+        <div class="uz-ico">📊</div>
+        <div class="uz-t">拖拽或点击上传 Excel 持仓文件</div>
+        <div class="uz-s">.xlsx · .xls · AI 将识别文件内容并按原模板格式输出</div>
+      </div>
+      <input type="file" id="fup-expired" accept=".xlsx,.xls" style="display:none" onchange="handleExpired(this.files)">
+    </div>
+    <div id="expired-file-status" style="display:none">
+      <div class="card" style="padding:12px 14px;border-color:rgba(61,214,140,.2)">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:22px">📊</span>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:700;color:var(--t1)" id="expired-file-name">—</div>
+            <div style="font-size:12px;color:var(--t3)" id="expired-file-info">—</div>
+          </div>
+          <span class="bdg bdg-g">已加载</span>
+          <button class="btn btn-g btn-sm" onclick="clearExpiredFile()">✕ 移除</button>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <select class="model-sel" id="expired-model" style="--cm:var(--eff);--cmd:var(--eff-d)"></select>
+      <button class="btn" style="flex:1" id="expired-gen-btn" onclick="doExpired()">生成</button>
+    </div>
+    <div id="expired-preview-section" style="display:none">
+      <div class="slbl">生成结果预览</div>
+      <div class="result-area has-result" id="r-eff-expired" style="overflow-x:auto;font-size:13px"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn" onclick="downloadExcel()">⬇ 下载 Excel 结果</button>
+        <button class="btn btn-g" onclick="clearExpiredPreview()">清空预览</button>
+      </div>
+    </div>
+    <div id="expired-placeholder" class="result-area"><div class="result-placeholder">— 上传文件后点击"生成"，结果预览将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 调研提纲 ===== -->
+<div class="panel" id="p-eff-outline">
+  <div class="ph"><div class="ph-row"><div class="ph-t">调研提纲</div><span class="ph-tag" style="background:var(--eff-d);color:var(--eff)">跳转AI</span></div><div class="ph-s">跟踪调研 · 业绩后 · 一键生成，结果直接展示</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-outline" contenteditable="false">为<b>{公司名称}</b>生成<b>{调研类型}</b>调研提纲：① 核心逻辑验证 ② 业绩驱动因素 ③ 竞争壁垒 ④ 管理层判断信号 ⑤ 风险项确认</div>
+      <div class="prompt-actions">
+        <button class="prompt-edit-btn" id="edit-btn-outline" onclick="toggleEdit('pt-outline',this)">✏️ 编辑</button>
+        <button class="prompt-edit-btn save" onclick="savePromptVersion('pt-outline')">💾 保存</button>
+        <span class="version-label">版本：</span>
+        <select class="version-sel" id="vs-outline" onchange="loadVersion('pt-outline',this)">
+          <option value="">v1.0 默认版</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="公司名称 / 代码" id="outline-co">
+      <button class="pill on btn-sm" onclick="setP(this)">跟踪调研</button>
+      <button class="pill btn-sm" onclick="setP(this)">业绩后</button>
+    </div>
+    <div class="row">
+      <select class="model-sel" id="outline-model" style="--cm:var(--eff);--cmd:var(--eff-d)"></select>
+      <button class="btn" style="flex:1" onclick="doOutline()">生成调研提纲</button>
+    </div>
+    <div class="result-area" id="r-eff-outline"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 卖方分工 ===== -->
+<div class="panel" id="p-eff-sellside">
+  <div class="ph"><div class="ph-row"><div class="ph-t">卖方分工</div><span class="ph-tag" style="background:var(--eff-d);color:var(--eff)">券商</span></div><div class="ph-s">公司覆盖查询 · 券商团队四级结构</div></div>
+  <div class="pscroll">
+    <!-- Function 1: Company coverage query -->
+    <div class="slbl">功能一 — 公司覆盖查询</div>
+    <div class="card">
+      <div class="card-hd"><div class="chd-dot" style="background:var(--rpt)"></div>查询公司 — 哪个卖方覆盖的好</div>
+      <div class="row">
+        <input class="inp fl" placeholder="输入公司名称或股票代码..." id="ss-co">
+        <select class="model-sel" id="ss-model" style="--cm:var(--eff);--cmd:var(--eff-d)"></select>
+        <button class="btn" onclick="doSSQuery()">查询</button>
+      </div>
+      <div class="result-area" id="r-eff-ss" style="margin-top:10px"><div class="result-placeholder">— 查询结果将显示在这里</div></div>
+    </div>
+
+    <!-- Function 2: Broker tree (4 levels) -->
+    <div class="slbl">功能二 — 券商医药团队结构</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+      <div style="font-size:13px;color:var(--t3)">通过Excel批量导入团队信息</div>
+      <button class="btn btn-g btn-sm" onclick="document.getElementById('fup-broker').click()">📤 上传Excel</button>
+      <input type="file" id="fup-broker" accept=".xlsx,.xls" style="display:none" onchange="handleBrokerUpload(this.files)">
+    </div>
+    <div class="broker-tree" id="broker-tree">
+      <!-- 华泰 -->
+      <div class="btree-l1" id="bt-ht">
+        <div class="btree-l1-hd" onclick="toggleTree('bt-ht')">
+          <span style="font-size:16px">🏦</span>
+          <div class="btree-l1-name">华泰证券</div>
+          <div class="btree-l1-sub">医药团队 · 5人</div>
+          <span class="bdg bdg-b">CXO为核心</span>
+          <span class="btree-chevron">▶</span>
+        </div>
+        <div class="btree-body">
+          <div class="btree-l2 open">
+            <div class="btree-l2-hd" onclick="toggleSubTree(this)">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--rpt);flex-shrink:0"></div>
+              <div class="btree-l2-name">方宇 — 首席分析师</div>
+              <span class="btree-chevron" style="font-size:10px;color:var(--t3);margin-left:auto">▶</span>
+            </div>
+            <div class="btree-l3">
+              <div class="btree-l3-row"><div class="btree-l3-name">覆盖子行业：</div><span class="bdg bdg-b">CXO</span><span class="bdg bdg-b">CDMO</span></div>
+              <div class="btree-stocks"><span class="bdg bdg-n">药明康德</span><span class="bdg bdg-n">凯莱英</span><span class="bdg bdg-n">博腾股份</span></div>
+            </div>
+          </div>
+          <div class="btree-l2">
+            <div class="btree-l2-hd" onclick="toggleSubTree(this)">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--cog);flex-shrink:0"></div>
+              <div class="btree-l2-name">谢楠 — 高级分析师</div>
+              <span class="btree-chevron" style="font-size:10px;color:var(--t3);margin-left:auto">▶</span>
+            </div>
+            <div class="btree-l3" style="display:none">
+              <div class="btree-l3-row"><div class="btree-l3-name">覆盖子行业：</div><span class="bdg bdg-p">创新药</span><span class="bdg bdg-p">生物制品</span></div>
+              <div class="btree-stocks"><span class="bdg bdg-n">百济神州</span><span class="bdg bdg-n">康方生物</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 中信 -->
+      <div class="btree-l1" id="bt-zx">
+        <div class="btree-l1-hd" onclick="toggleTree('bt-zx')">
+          <span style="font-size:16px">🏦</span>
+          <div class="btree-l1-name">中信证券</div>
+          <div class="btree-l1-sub">医药团队 · 6人</div>
+          <span class="bdg bdg-p">创新药为核心</span>
+          <span class="btree-chevron">▶</span>
+        </div>
+        <div class="btree-body">
+          <div class="btree-l2">
+            <div class="btree-l2-hd" onclick="toggleSubTree(this)">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--cog);flex-shrink:0"></div>
+              <div class="btree-l2-name">陈竹 — 首席分析师</div>
+              <span class="btree-chevron" style="font-size:10px;color:var(--t3);margin-left:auto">▶</span>
+            </div>
+            <div class="btree-l3" style="display:none">
+              <div class="btree-l3-row"><div class="btree-l3-name">覆盖子行业：</div><span class="bdg bdg-p">创新药出海</span><span class="bdg bdg-p">Biotech</span></div>
+              <div class="btree-stocks"><span class="bdg bdg-n">百济神州</span><span class="bdg bdg-n">信达生物</span><span class="bdg bdg-n">君实生物</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 国盛 -->
+      <div class="btree-l1" id="bt-gs">
+        <div class="btree-l1-hd" onclick="toggleTree('bt-gs')">
+          <span style="font-size:16px">🏦</span>
+          <div class="btree-l1-name">国盛证券</div>
+          <div class="btree-l1-sub">医药团队 · 4人</div>
+          <span class="bdg bdg-a">器械为核心</span>
+          <span class="btree-chevron">▶</span>
+        </div>
+        <div class="btree-body">
+          <div class="btree-l2">
+            <div class="btree-l2-hd" onclick="toggleSubTree(this)">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0"></div>
+              <div class="btree-l2-name">张金洋 — 首席分析师</div>
+              <span class="btree-chevron" style="font-size:10px;color:var(--t3);margin-left:auto">▶</span>
+            </div>
+            <div class="btree-l3" style="display:none">
+              <div class="btree-l3-row"><div class="btree-l3-name">覆盖子行业：</div><span class="bdg bdg-a">医疗器械</span><span class="bdg bdg-a">高值耗材</span></div>
+              <div class="btree-stocks"><span class="bdg bdg-n">迈瑞医疗</span><span class="bdg bdg-n">联影医疗</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 认知模块 (共用模板) ===== -->
+<div class="panel" id="p-cog-disease">
+  <div class="ph"><div class="ph-row"><div class="ph-t">疾病学习</div><span class="ph-tag" style="background:var(--cog-d);color:var(--cog)">认知</span></div><div class="ph-s">从机制到竞争格局，构建投资认知</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-disease" contenteditable="false">从投资角度系统学习<b>{疾病名称}</b>：① 发病机制与诊断 ② 当前治疗标准方案 ③ 关键生物标志物/靶点 ④ 主要产品竞争格局 ⑤ 未满足临床需求 ⑥ 中国本土在研品种进展 ⑦ 市场规模与增速预测</div>
+      <div class="prompt-actions"><button class="prompt-edit-btn" onclick="toggleEdit('pt-disease',this)">✏️ 编辑</button><button class="prompt-edit-btn" onclick="openModal('version-modal')">💾 保存</button></div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="输入疾病名称（NSCLC、MASH、RA...）" id="dis-q">
+      <select class="model-sel" id="dis-model" style="--cm:var(--cog);--cmd:var(--cog-d)"></select>
+      <button class="btn" onclick="doAI('cog-disease',document.getElementById('pt-disease').innerText.replace('{疾病名称}',document.getElementById('dis-q').value||'该疾病'))">生成</button>
+    </div>
+    <div class="result-area" id="r-cog-disease"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-cog-drug">
+  <div class="ph"><div class="ph-row"><div class="ph-t">创新药学习</div><span class="ph-tag" style="background:var(--cog-d);color:var(--cog)">认知</span></div><div class="ph-s">ADC · 双抗 · 新靶点机制深度学习</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-drug" contenteditable="false">从投资角度深度学习<b>{药物/机制/靶点}</b>：① 作用机制 ② 与同类差异化 ③ 临床数据终点解读 ④ 全球竞争格局 ⑤ 国内本土进展 ⑥ 核心投资变量</div>
+      <div class="prompt-actions"><button class="prompt-edit-btn" onclick="toggleEdit('pt-drug',this)">✏️ 编辑</button><button class="prompt-edit-btn" onclick="openModal('version-modal')">💾 保存</button></div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="药物/机制/靶点（ADC、PD-1×VEGF、KRAS...）" id="drug-q">
+      <select class="model-sel" id="drug-model" style="--cm:var(--cog);--cmd:var(--cog-d)"></select>
+      <button class="btn" onclick="doAI('cog-drug',document.getElementById('pt-drug').innerText.replace('{药物/机制/靶点}',document.getElementById('drug-q').value||'该药物'))">生成</button>
+    </div>
+    <div class="result-area" id="r-cog-drug"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-cog-sector">
+  <div class="ph"><div class="ph-row"><div class="ph-t">陌生行业复盘</div><span class="ph-tag" style="background:var(--cog-d);color:var(--cog)">跨界</span></div><div class="ph-s">快速建立跨行业认知框架</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-sector" contenteditable="false">用买方分析师视角系统复盘<b>{行业名称}</b>：① 产业链结构与价值分布 ② 核心商业模式 ③ 景气度核心驱动指标 ④ 估值体系与历史规律 ⑤ 当前周期位置 ⑥ 与医药投资逻辑的异同</div>
+      <div class="prompt-actions"><button class="prompt-edit-btn" onclick="toggleEdit('pt-sector',this)">✏️ 编辑</button></div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="行业名称（半导体、消费、军工...）" id="sector-q">
+      <select class="model-sel" style="--cm:var(--cog);--cmd:var(--cog-d)"></select>
+      <button class="btn" onclick="doAI('cog-sector',document.getElementById('pt-sector').innerText.replace('{行业名称}',document.getElementById('sector-q').value||'该行业'))">生成</button>
+    </div>
+    <div class="result-area" id="r-cog-sector"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-cog-company">
+  <div class="ph"><div class="ph-row"><div class="ph-t">公司分析</div><span class="ph-tag" style="background:var(--cog-d);color:var(--cog)">深度</span></div><div class="ph-s">商业模式 · 核心竞争力 · 估值逻辑</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-company" contenteditable="false">对<b>{公司名称}</b>进行买方深度分析：① 商业模式与护城河 ② 核心竞争力来源 ③ 增长驱动拆分 ④ 风险因素（政策/竞争/管理层） ⑤ 合理估值方法与目标价 ⑥ 关键投资变量追踪清单</div>
+      <div class="prompt-actions"><button class="prompt-edit-btn" onclick="toggleEdit('pt-company',this)">✏️ 编辑</button><button class="prompt-edit-btn" onclick="openModal('version-modal')">💾 保存</button></div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="公司名称 / 代码" id="co-q">
+      <select class="model-sel" style="--cm:var(--cog);--cmd:var(--cog-d)"></select>
+      <button class="btn" onclick="doAI('cog-company',document.getElementById('pt-company').innerText.replace('{公司名称}',document.getElementById('co-q').value||'该公司'))">生成</button>
+    </div>
+    <div class="result-area" id="r-cog-company"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-cog-update">
+  <div class="ph"><div class="ph-row"><div class="ph-t">近期更新</div><span class="ph-tag" style="background:var(--cog-d);color:var(--cog)">追踪</span></div><div class="ph-s">逻辑变化信号 · 催化剂进展 · 预期差追踪</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-update" contenteditable="false">汇总<b>{公司/行业/主题}</b>近期（1个月）最重要进展：① 基本面变化 ② 政策与竞争格局变化 ③ 管理层信号 ④ 重点标注构成投资逻辑变化的信号</div>
+      <div class="prompt-actions"><button class="prompt-edit-btn" onclick="toggleEdit('pt-update',this)">✏️ 编辑</button></div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="公司/行业/主题..." id="upd-q">
+      <select class="model-sel" style="--cm:var(--cog);--cmd:var(--cog-d)"></select>
+      <button class="btn" onclick="doAI('cog-update',document.getElementById('pt-update').innerText.replace('{公司/行业/主题}',document.getElementById('upd-q').value||'该标的'))">生成</button>
+    </div>
+    <div class="result-area" id="r-cog-update"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 技术面 ===== -->
+<div class="panel" id="p-tech-single">
+  <div class="ph"><div class="ph-row"><div class="ph-t">个股图形分析</div><span class="ph-tag" style="background:var(--tec-d);color:var(--tec)">技术</span></div><div class="ph-s">趋势 · 支撑阻力 · 量价 · 形态信号</div></div>
+  <div class="pscroll">
+    <div class="slbl">提示词模板</div>
+    <div class="prompt-wrap">
+      <div class="prompt-box" id="pt-tech" contenteditable="false">对<b>{股票代码}</b>进行技术面分析：① 当前趋势方向（日线/周线） ② 关键支撑位与阻力位 ③ 量价关系判断 ④ 近期形态信号（突破/头肩/双底等） ⑤ 短期操作提示</div>
+      <div class="prompt-actions">
+        <button class="prompt-edit-btn" id="edit-btn-tech" onclick="toggleEdit('pt-tech',this)">✏️ 编辑</button>
+        <button class="prompt-edit-btn save" onclick="savePromptVersion('pt-tech')">💾 保存</button>
+        <span class="version-label">版本：</span>
+        <select class="version-sel" id="vs-tech" onchange="loadVersion('pt-tech',this)">
+          <option value="">v1.0 默认版</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <input class="inp fl" placeholder="输入股票代码" id="tech-co">
+      <select class="model-sel" style="--cm:var(--tec);--cmd:var(--tec-d)"></select>
+      <button class="btn" onclick="doAI('tech-single',document.getElementById('pt-tech').innerText.replace('{股票代码}',document.getElementById('tech-co').value||'该股票'))">生成</button>
+    </div>
+    <div class="result-area" id="r-tech-single"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-tech-batch">
+  <div class="ph"><div class="ph-row"><div class="ph-t">批量公司提示</div><span class="ph-tag" style="background:var(--tec-d);color:var(--tec)">扫描结果</span></div><div class="ph-s">卖方提示聚合 · 强提示公司筛选 · 技术形态识别</div></div>
+  <div class="pscroll">
+    <div class="card">
+      <div class="card-hd"><div class="chd-dot" style="background:var(--tec)"></div>卖方强提示 — 今日结果 · 2026-04-14</div>
+      <table class="tbl">
+        <tr><th>代码</th><th>公司</th><th>信号强度</th><th>形态</th></tr>
+        <tr><td style="font-family:var(--mono)">603259</td><td>药明康德</td><td><span class="bdg bdg-g">强提示</span></td><td><span style="font-size:12px;color:var(--t3)">突破 · 量价配合</span></td></tr>
+        <tr><td style="font-family:var(--mono)">300760</td><td>迈瑞医疗</td><td><span class="bdg bdg-b">提示</span></td><td><span style="font-size:12px;color:var(--t3)">震荡蓄势 · 关注</span></td></tr>
+        <tr><td style="font-family:var(--mono)">688521</td><td>荣昌生物</td><td><span class="bdg bdg-a">弱提示</span></td><td><span style="font-size:12px;color:var(--t3)">回调中 · 观察</span></td></tr>
+        <tr><td style="font-family:var(--mono)">02269.HK</td><td>药明生物</td><td><span class="bdg bdg-g">强提示</span></td><td><span style="font-size:12px;color:var(--t3)">双底形态 · 突破关注</span></td></tr>
+      </table>
+    </div>
+    <div class="row">
+      <textarea class="inp fl" rows="2" id="tech-batch-inp" placeholder="粘贴股票代码更新扫描（逗号分隔）&#10;例：600276, 300760, 603259, 02269.HK"></textarea>
+      <button class="btn btn-sm" onclick="doAI('tech-batch','根据卖方最新研报，批量扫描以下股票的强提示情况，说明技术形态：'+document.getElementById('tech-batch-inp').value)">刷新扫描</button>
+    </div>
+    <div class="result-area" id="r-tech-batch"><div class="result-placeholder">— 刷新扫描结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== 框架模块 ===== -->
+<div class="panel" id="p-fw-win">
+  <div class="ph"><div class="ph-row"><div class="ph-t">高胜率</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">确定性</span></div><div class="ph-s">确定性驱动 · 信息优势验证 · 每项必须成立</div></div>
+  <div class="pscroll">
+    <div class="row"><input class="inp fl" placeholder="准备交易的股票" id="fw-win-co"><button class="pill on btn-sm" onclick="setP(this)">买入</button><button class="pill btn-sm" onclick="setP(this)">加仓</button><button class="pill btn-sm" onclick="setP(this)">卖出</button></div>
+    <div class="card">
+      <div class="cl-grp" style="color:var(--up)">信息优势 — 必须全部成立</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>有IR直接沟通或一手渠道验证</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>卖方覆盖稀少，信息不对称存在</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>完成草根或产业链访谈</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>商业化拐点有独立数据支撑</span></label></div>
+      <div class="cl-grp" style="color:var(--up)">基本面确认</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>收入/利润增速确认高确定性</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>未来2季度催化剂路径清晰</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>估值历史分位 &lt;70%</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>非情绪追涨，有明确进场逻辑</span></label></div>
+    </div>
+    <button class="btn" onclick="doAI('fw-win','我准备交易'+document.getElementById('fw-win-co').value+'，高胜率机会，请做决策分析：基本面/催化剂核查、估值合理性、信息优势评估、主要风险、最终建议')">AI 决策分析</button>
+    <div class="result-area" id="r-fw-win"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-fw-odds">
+  <div class="ph"><div class="ph-row"><div class="ph-t">高赔率</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">空间</span></div><div class="ph-s">空间优先 · 极端情形论证 · 仓位控制</div></div>
+  <div class="pscroll">
+    <input class="inp" placeholder="准备交易的股票" id="fw-odds-co">
+    <div class="card">
+      <div class="cl-grp" style="color:var(--amber)">空间验证</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>已明确最大市值空间（对标公司参照）</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>确认极端情形概率分布（基准/乐观/极端）</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>当前市值隐含预期偏悲观</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>催化剂能引发叙事切换的理由明确</span></label></div>
+      <div class="cl-grp" style="color:var(--amber)">风控底线</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>单票仓位 ≤5%</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>逻辑破坏即止损，不恋战</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>下行不影响整体净值超2%</span></label></div>
+    </div>
+    <button class="btn" onclick="doAI('fw-odds','我准备交易'+document.getElementById('fw-odds-co').value+'，高赔率机会，请做空间分析：最大上行空间、极端情形论证、当前隐含预期偏差、主要风险')">AI 空间分析</button>
+    <div class="result-area" id="r-fw-odds"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-fw-turn">
+  <div class="ph"><div class="ph-row"><div class="ph-t">困境反转</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">四步</span></div><div class="ph-s">四步信号框架 · 进场时机判断</div></div>
+  <div class="pscroll">
+    <div class="fw-card">
+      <div class="fw-step"><div class="fw-num">01</div><div><div class="fw-title">业绩底部确认</div><div class="fw-desc">单季利润环比改善 · 库存去化 · 主动减亏</div></div></div>
+      <div class="fw-step"><div class="fw-num">02</div><div><div class="fw-title">估值底部锚定</div><div class="fw-desc">PE/PB历史低分位 · 卖方覆盖减少 · 机构持仓极低</div></div></div>
+      <div class="fw-step"><div class="fw-num">03</div><div><div class="fw-title">边际改善信号</div><div class="fw-desc">新产品初现 · 竞争格局稳定 · 政策边际友好</div></div></div>
+      <div class="fw-step"><div class="fw-num">04</div><div><div class="fw-title">催化剂触发</div><div class="fw-desc">业绩超预期 · 重大事件落地 · 卖方覆盖恢复</div></div></div>
+    </div>
+    <div class="card">
+      <div class="cl-grp" style="color:var(--tec)">困境底部核查 Checklist</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>最差季度利润已出现，不再创新低</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>PB处于历史低分位（&lt;20%）</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>库存/应收账款出现好转迹象</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>管理层开始增持或股份回购</span></label></div>
+    </div>
+    <div class="row"><input class="inp fl" placeholder="输入困境公司/赛道" id="fw-turn-co"><button class="btn" onclick="doAI('fw-turn','用困境反转框架分析'+document.getElementById('fw-turn-co').value+':当前处于哪个阶段、反转信号核查、合理进场时机')">分析</button></div>
+    <div class="result-area" id="r-fw-turn"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-fw-trend">
+  <div class="ph"><div class="ph-row"><div class="ph-t">产业趋势</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">长周期</span></div><div class="ph-s">长周期结构性机会 · 赛道选择</div></div>
+  <div class="pscroll">
+    <div class="g2">
+      <div class="card-sm" onclick="doAI('fw-trend','分析创新药出海产业趋势：当前阶段、核心驱动力、持续性、最受益标的和风险')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">创新药出海</div><div style="font-size:12px;color:var(--t3)">BD浪潮 · license-out</div></div>
+      <div class="card-sm" onclick="doAI('fw-trend','分析AI医疗产业趋势：影像/新药/辅助诊断哪个最先商业化，对A股港股的影响')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">AI医疗</div><div style="font-size:12px;color:var(--t3)">影像 · 新药发现</div></div>
+      <div class="card-sm" onclick="doAI('fw-trend','分析GLP-1时代医疗行业结构变化：对内镜/心血管/中国医疗产业的影响')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">GLP-1时代</div><div style="font-size:12px;color:var(--t3)">下游冲击与机会</div></div>
+      <div class="card-sm" onclick="doAI('fw-trend','分析医疗器械出海产业趋势：迈瑞/联影/微创的不同逻辑和竞争格局')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">器械出海</div><div style="font-size:12px;color:var(--t3)">迈瑞 · 联影 · 微创</div></div>
+    </div>
+    <div class="row"><input class="inp fl" placeholder="输入产业趋势关键词..." id="fw-trend-q"><button class="btn" onclick="doAI('fw-trend','深度分析'+document.getElementById('fw-trend-q').value+'产业趋势：当前阶段、持续性、受益标的、主要风险')">分析</button></div>
+    <div class="result-area" id="r-fw-trend"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-fw-garp">
+  <div class="ph"><div class="ph-row"><div class="ph-t">GARP</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">PEG</span></div><div class="ph-s">Growth At Reasonable Price · 成长与估值兼顾</div></div>
+  <div class="pscroll">
+    <div class="card">
+      <div class="card-hd"><div class="chd-dot" style="background:var(--tec)"></div>GARP 筛选标准</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--t2)">
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--b0)"><span>PEG</span><span style="font-family:var(--mono);color:var(--up)">&lt; 1.0 为理想区间</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--b0)"><span>增速确定性</span><span style="font-family:var(--mono)">未来3年CAGR &gt; 20%</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--b0)"><span>ROE趋势</span><span style="font-family:var(--mono)">持续改善或维持高位</span></div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0"><span>估值分位</span><span style="font-family:var(--mono);color:var(--amber)">&lt; 60% 历史分位</span></div>
+      </div>
+    </div>
+    <div class="row"><input class="inp fl" placeholder="公司名称 / 代码" id="fw-garp-co"><select class="model-sel" style="--cm:var(--fw);--cmd:var(--fw-d)"></select><button class="btn" onclick="doAI('fw-garp','对'+document.getElementById('fw-garp-co').value+'进行GARP分析：PEG计算、增长质量评估、同业对比、合理PEG区间、当前是否符合买入标准')">GARP分析</button></div>
+    <div class="result-area" id="r-fw-garp"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<div class="panel" id="p-fw-theme">
+  <div class="ph"><div class="ph-row"><div class="ph-t">主题投资</div><span class="ph-tag" style="background:var(--fw-d);color:var(--fw)">事件</span></div><div class="ph-s">事件驱动 · 政策主题 · 情绪与估值扩张</div></div>
+  <div class="pscroll">
+    <div class="g2">
+      <div class="card-sm" onclick="doAI('fw-theme','分析ASCO医学会议主题投资：核心受益标的、催化时间窗口、历史规律、退出信号')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">ASCO会议行情</div><div style="font-size:12px;color:var(--t3)">数据催化 · 时间窗口</div></div>
+      <div class="card-sm" onclick="doAI('fw-theme','分析集采反内卷政策主题：哪类标的受益，历史规律，当前定价')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">集采反内卷</div><div style="font-size:12px;color:var(--t3)">政策催化 · 受益标的</div></div>
+      <div class="card-sm" onclick="doAI('fw-theme','分析医保谈判主题投资：谈判前后标的表现规律，哪些品种今年可能超预期')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">医保谈判</div><div style="font-size:12px;color:var(--t3)">医保目录 · 谈判结果</div></div>
+      <div class="card-sm" onclick="doAI('fw-theme','分析出海BD成交主题：每次重大BD成交后板块情绪和相关标的表现规律，如何提前布局')"><div style="font-size:14px;font-weight:700;color:var(--t1);margin-bottom:3px">BD出海成交</div><div style="font-size:12px;color:var(--t3)">情绪扩散 · 布局节奏</div></div>
+    </div>
+    <div class="card">
+      <div class="cl-grp" style="color:var(--amber)">主题投资 Checklist</div>
+      <div><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>触发事件清晰，时间窗口可见</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>受益标的有直接业绩/估值传导逻辑</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>市场尚未充分定价，情绪可扩散</span></label><label class="cl-item"><input type="checkbox" onchange="ck(this)"><span>退出信号明确，不做最后一棒</span></label></div>
+    </div>
+    <div class="row"><input class="inp fl" placeholder="输入主题关键词..." id="fw-theme-q"><select class="model-sel" style="--cm:var(--fw);--cmd:var(--fw-d)"></select><button class="btn" onclick="doAI('fw-theme','分析'+document.getElementById('fw-theme-q').value+'主题投资：触发事件、受益标的、市场定价程度、持续性、历史参考、退出信号')">分析</button></div>
+    <div class="result-area" id="r-fw-theme"><div class="result-placeholder">— 结果将显示在这里</div></div>
+  </div>
+</div>
+
+<!-- ===== API 配置 ===== -->
+<div class="panel" id="p-api-config">
+  <div class="ph"><div class="ph-row"><div class="ph-t">模型 API 配置</div><span class="ph-tag" style="background:var(--api-d);color:var(--api)">系统</span></div><div class="ph-s">填写自己的模型API Key，保存后即可在全局生成中使用</div></div>
+  <div class="pscroll">
+    <div class="card" id="api-list">
+      <!-- Dynamic API cards -->
+    </div>
+    <div class="card" style="border-color:rgba(255,107,157,.15)">
+      <div class="card-hd"><div class="chd-dot" style="background:var(--api)"></div>添加新模型 API</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          <div style="flex:1;min-width:160px">
+            <div style="font-size:12px;color:var(--t3);margin-bottom:5px">模型名称（显示名）</div>
+            <input class="inp" id="new-api-name" placeholder="如：Claude Sonnet 3.7">
+          </div>
+          <div style="flex:1;min-width:120px">
+            <div style="font-size:12px;color:var(--t3);margin-bottom:5px">服务商</div>
+            <select class="model-sel" id="new-api-provider" style="width:100%;--cm:var(--api);--cmd:var(--api-d)">
+              <option>Anthropic</option><option>OpenAI</option><option>Google</option><option>DeepSeek</option><option>其他</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--t3);margin-bottom:5px">API Key</div>
+          <input class="inp" id="new-api-key" type="password" placeholder="sk-...">
+        </div>
+        <div>
+          <div style="font-size:12px;color:var(--t3);margin-bottom:5px">API Base URL（可选）</div>
+          <input class="inp" id="new-api-url" placeholder="https://api.anthropic.com/v1">
+        </div>
+        <button class="btn" style="align-self:flex-start" onclick="addAPI()">+ 添加并验证</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--t3);padding:4px">💡 API Key 仅存储在本地浏览器，不上传至服务器</div>
+  </div>
+</div>
+
+<!-- ===== 用户管理 ===== -->
+<div class="panel" id="p-api-users">
+  <div class="ph"><div class="ph-row"><div class="ph-t">用户管理</div><span class="ph-tag" style="background:var(--api-d);color:var(--api)">管理员</span></div><div class="ph-s">管理用户账号和权限级别</div></div>
+  <div class="pscroll">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="font-size:13px;color:var(--t3)">当前 3 位用户</div>
+      <button class="btn btn-sm" onclick="addUser()">+ 添加用户</button>
+    </div>
+    <div id="user-list">
+      <div class="user-row">
+        <div class="user-avatar" style="background:linear-gradient(135deg,#3dd68c,#26c6da);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0">管</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700;color:var(--t1)">管理员 · admin</div><div style="font-size:12px;color:var(--t3)">admin@company.com</div></div>
+        <select class="user-role-sel"><option selected>管理员</option><option>普通用户</option></select>
+        <span class="bdg bdg-g">自己</span>
+      </div>
+      <div class="user-row">
+        <div class="user-avatar" style="background:linear-gradient(135deg,#4a9eff,#b388ff);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0">张</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700;color:var(--t1)">张三</div><div style="font-size:12px;color:var(--t3)">zhangsan@company.com</div></div>
+        <select class="user-role-sel"><option>管理员</option><option selected>普通用户</option></select>
+        <button class="btn btn-danger btn-sm">移除</button>
+      </div>
+      <div class="user-row">
+        <div class="user-avatar" style="background:linear-gradient(135deg,#ff8c42,#ffd740);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0">李</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700;color:var(--t1)">李四</div><div style="font-size:12px;color:var(--t3)">lisi@company.com</div></div>
+        <select class="user-role-sel"><option>管理员</option><option selected>普通用户</option></select>
+        <button class="btn btn-danger btn-sm">移除</button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--t3);padding:4px">💡 普通用户只能访问：日报、行业、效率模块。管理员可访问全部功能。</div>
+  </div>
+</div>
+
+</div><!-- /content -->
+</div><!-- /app -->
+
+<script src="data/overview.js"></script>
+<script src="data/financials.js"></script>
+<script src="js/app.js"></script>
+<script src="modules/stock.js"></script>
+</body>
+</html>
